@@ -472,9 +472,15 @@ class GAIAStars (object) :
         # Filter for the Gaia trasformed magnitudes
         self.Gmag = self.Gmag[mask]
         self.e_Gmag = self.e_Gmag[mask]
+        self.BPmag = self.BPmag[mask]          # added
+        self.RPmag = self.RPmag[mask]          # added
         self.BP_RPmag = self.BP_RPmag[mask]
         self.e_BP_RPmag = self.e_BP_RPmag[mask]
         self.coord = self.coord[mask]
+        # Check column lengths consistency
+        n = len(self.coord)
+        assert all(len(x) == n for x in (self.Gmag, self.e_Gmag, self.BPmag, self.RPmag,
+            self.BP_RPmag, self.e_BP_RPmag)), "Gaia arrays have different lengths"
 
 
 class ZPParams (object) :
