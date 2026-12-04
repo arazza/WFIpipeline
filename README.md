@@ -46,6 +46,10 @@ python BB_phot_calib.py -w {galaxy} -c NGC0000
 ```sh
 python NB_phot_calib.py -w {galaxy} -c NGC0000
 ```
+With the addition of **gaia_query_utils.py**, Gaia tables are first queried in VizieR for backward compatibility, but then directly in an ADQL string sent to the ESA Gaia Archive's TAP service, as a fallback. To force querying ESA Gaia, run the following command:
+```sh
+GAIA_FORCE_ESA=1 python {BB/NB}_phot_calib.py -w {galaxy} -c NGC0000
+```
 ```sh
 python make_galaxy_cutouts_v21.py -g {galaxy}
 ```
