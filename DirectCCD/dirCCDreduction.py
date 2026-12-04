@@ -180,7 +180,7 @@ class SingleCCD (object) :
                 print('\nNo masterflat for filter %s to compute the bad pixel mask!\n'%self.filtname)
 
 
-    def detrend (self, images, args) :
+    def detrend (self, images, args, num) :
         
         # Loading (or creating) masterbias, masterflat and bad pixel mask
         masterbias_file = self.paths.masterdir.joinpath('masterbias.fits')
@@ -218,12 +218,12 @@ class SingleCCD (object) :
         print ('\tOverscan subtraction ...')
         self.ccd = ccdproc.subtract_overscan(self.ccd, overscan_axis=1, fits_section=self.sections.overscan_section, model=self.sections.poly_model)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('o%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('o%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
 
         print ('\tTrimming the image ...')
         self.ccd = ccdproc.trim_image(self.ccd, fits_section=self.sections.trim_section)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('to%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('to%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
         
         # Update the mask with the bad pixel mask and saturated pixels
         self.ccd.mask = self.bpm
@@ -232,7 +232,7 @@ class SingleCCD (object) :
         print ('\tBias subtraction ...')  
         self.ccd = ccdproc.subtract_bias(self.ccd, self.masterbias)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('bto%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('bto%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
         
         print ('\tCreating error frame ...')
         self.ccd = ccdproc.create_deviation(self.ccd, gain=self.gain, readnoise=self.readout)
@@ -240,19 +240,19 @@ class SingleCCD (object) :
         print ('\tGain correction ...')
         self.ccd = ccdproc.gain_correct(self.ccd, self.gain)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('gbto%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('gbto%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
          
         print ('\tRemoving cosmic rays ...')    # Lacosmic technique, van Dokkum (2001) as implemented by McCully (2014).
         self.ccd = ccdproc.cosmicray_lacosmic(self.ccd, gain=1.0, sigclip=6.5, sigfrac=0.2, objlim=20.0, niter=4, gain_apply=False)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('crgbto%s_%s.fits'%(self.obj,self.filtname)), overwrite=True) 
+            self.ccd.write(self.paths.interdir.joinpath('crgbto%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True) 
         
         print ('\tFlat field correction ...')
         self.ccd = ccdproc.flat_correct(self.ccd, self.masterflat)
         #ccd_fc = ccd.divide(masterflat)
         #ccd_fc = ccdproc.CCDData(ccd_fc.data, uncertainty=ccd_fc.uncertainty, mask=ccd.mask, wcs=ccd.wcs, meta=ccd.meta, unit=u.electron)
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('fcrgbto%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('fcrgbto%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
         
         print ('\tNormalization to electron/second ...')
         #ccd_norm = self.ccd.divide(self.ccd.header['EXPTIME']*u.second)
@@ -261,7 +261,7 @@ class SingleCCD (object) :
         #self.ccd.uncertainty = ccd_norm.uncertainty
         self.ccd = self.ccd.divide(self.ccd.header['EXPTIME']*u.second, handle_mask='ff', handle_meta='ff')
         if args.intermediate :
-            self.ccd.write(self.paths.interdir.joinpath('nfcrgbto%s_%s.fits'%(self.obj,self.filtname)), overwrite=True)
+            self.ccd.write(self.paths.interdir.joinpath('nfcrgbto%s_%s_%i.fits'%(self.obj,self.filtname,num+1)), overwrite=True)
     
         # Plot of the results
         if args.plot :
@@ -329,7 +329,7 @@ if __name__ == "__main__":
             dpCCD.make_masterflat(images, args.master)
             dpCCD.bad_pixel_mask(args.badpixel)
 
-        dpCCD.detrend(images, args)
+        dpCCD.detrend(images, args, num)
         dpCCD.save_detrended(num)
 
     elapsed = timeit.default_timer() - start_time
