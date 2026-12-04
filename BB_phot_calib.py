@@ -44,6 +44,8 @@ import seaborn as sns
 
 from galaxy_shape_v21 import GalaxyEllipse
 
+from gaia_query_utils import query
+
 
 class ImageStars (object) :
     '''
@@ -140,6 +142,18 @@ class ImageStars (object) :
         self.tbl.keep_columns(['xcentroid', 'ycentroid'])
 
         print('\nNumber of stars found in the image : %s\n' %len(self.tbl))
+    
+    
+    def set_ellipse (self, r=1.2) :
+        '''
+        Instantiates and mask an ellipse around the galaxy.
+        '''
+        
+        # Mask an ellipse around the galaxy
+        self.myellipse = GalaxyEllipse(self.obj, 'Rc', self.filename, self.mask)
+        self.myellipse.get_ellipse()
+        self.myellipse.ellipse_to_pixel(self.instr)
+        self.myellipse.mask_ellipse(r)
 
 
     def match_with_gaia (self, gaia_stars) :
@@ -207,21 +221,14 @@ class ImageStars (object) :
             self.tbl[col].info.format = '%.4f'
 
 
-    def star_positions (self, instr, r=1.2) :
+    def star_positions (self) :
         '''
         This method filter the positions of stars too close to each other or too close to masked pixels.
-        It instantiates and mask an ellipse around the galaxy.
         '''
 
         # Initialise the x0 and y0 pixel positions of the stars
         sources_x0 = self.tbl['xcentroid']
         sources_y0 = self.tbl['ycentroid']
-
-        # Mask an ellipse around the galaxy
-        myellipse = GalaxyEllipse(self.obj, 'Rc', self.filename, self.mask)
-        myellipse.get_ellipse()
-        myellipse.ellipse_to_pixel(instr)
-        myellipse.mask_ellipse(r)
 
         # Mask the stars
         d1 = 12    # equivalent to typical FWHM * 3
@@ -237,7 +244,7 @@ class ImageStars (object) :
             if (np.round(self.mask[y0-d1:y0+d1,x0-d1:x0+d1])!=99).any() :    # 99 is the background value to be distinguished from the gaps with 0 counts
                 mask[i]=False
             # exclude stars in the minimal bounding box of the ellipse around the galaxy
-            if myellipse.mask[y0-1,x0-1]==True :
+            if self.myellipse.mask[y0-1,x0-1]==True :
                 mask[i]=False
             # exclude stars close to the edge of the ccds or to the gaps
             if (self.data[y0-d3:y0+d3,x0-d3:x0+d3]==0).any() :
@@ -391,16 +398,17 @@ class GAIAStars (object) :
         self.catname = my_catname
 
 
-    def gaia_query (self, g_corr=False, lmag=12, hmag=20) :
+    def gaia_query (self, g_corr=False, lmag=12, hmag=20, obj_coord=None) :
 
 
-        new_limit = 60  # sets the timeout to 60s
-        with conf.set_temp('remote_timeout', new_limit):
-            obj_coord = SkyCoord.from_name(self.obj)
-        
-        vizier = Vizier(columns=['*', 'E(BR/RP)'], catalog='Gaia-DR2', row_limit=-1, timeout=60)
-
-        result = vizier.query_region(obj_coord, radius=1*u.deg)
+        #new_limit = 60  # sets the timeout to 60s
+        #with conf.set_temp('remote_timeout', new_limit):
+        #    obj_coord = SkyCoord.from_name(self.obj)
+        #
+        #vizier = Vizier(columns=['*', 'E(BR/RP)'], catalog='Gaia-DR2', row_limit=-1, timeout=60)
+        #
+        #result = vizier.query_region(obj_coord, radius=1*u.deg)
+        result = query(self.catname, obj=self.obj, obj_coord=obj_coord, radius=1*u.deg)
 
         # cuts on colours as in https://gea.esac.esa.int/archive/documentation/GDR2/Data_processing/chap_cu5pho/sec_cu5pho_calibr/ssec_cu5pho_PhotTransf.html
         # + new color cut based on the Gaia bands trasformation
@@ -502,28 +510,31 @@ class ZPParams (object) :
 
         k = self.exct
         sigma_k = self.sigma_exct
-
-        fluxes = stars.tbl['flux_apert']
-        err_fluxes = stars.tbl['flux_apert_err']
+        
+        # function to homogenize the table columns
+        arr = lambda c: np.asarray(c, float)
+        
+        fluxes = arr(stars.tbl['flux_apert'])
+        err_fluxes = arr(stars.tbl['flux_apert_err'])
 
         if stars.instr == 'WFI' :
-            gaia_r = stars.tbl['gaia_R_mag']
-            err_gaia_r = stars.tbl['gaia_R_mag_err']
+            gaia_r = arr(stars.tbl['gaia_R_mag'])
+            err_gaia_r = arr(stars.tbl['gaia_R_mag_err'])
         if stars.instr == 'CCD' :
-            gaia_r = stars.tbl['gaia_r_mag']
-            err_gaia_r = stars.tbl['gaia_r_mag_err']
-
-        gaia_color = stars.tbl['gaia_BP_RPmag']
-
+            gaia_r = arr(stars.tbl['gaia_r_mag'])
+            err_gaia_r = arr(stars.tbl['gaia_r_mag_err'])
+        
+        gaia_color = arr(stars.tbl['gaia_BP_RPmag'])
+        
         ### Zero point computation ###
-
+        
         # VEGA-to-AB offset from Bessel & Murphy (2012)
         if stars.instr == 'WFI' :
             vega_to_ab = 0.163
         if stars.instr == 'CCD' :
             vega_to_ab = 0.
         print('\nApplying VEGA-to-AB offset of %s\n'%vega_to_ab)
-
+        
         # Before clipping
         iZP = np.array([r + vega_to_ab + 2.5*np.log10(f) + k*stars.airmass for r,f in zip(gaia_r,fluxes)])
         sigma_iZP = np.array([np.sqrt (e_rmag**2 + 1.179*(sigma_f/f)**2 + (stars.airmass*sigma_k)**2) for e_rmag, f, sigma_f in zip(err_gaia_r, fluxes, err_fluxes)])
@@ -765,16 +776,19 @@ if __name__ == "__main__":
 
                     # Find stars in the image
                     stars.find_image_stars(threshold_nstd=5.)
-
+                    
+                    # Set the galaxy ellipse
+                    stars.set_ellipse(r)
+                    
                     # Instantiate Gaia stars
                     gs = GAIAStars(stars.obj, stars.instr)
-                    gs.gaia_query(args.g_corr)
-
+                    gs.gaia_query(obj_coord=stars.myellipse.obj_coord)
+                    
                     # Match stars found in the stacked image (common projection) with Gaia stars in the image field
                     stars.match_with_gaia(gs)
-
+                    
                     # Create tuples of star positions and filter those too close to each other or to masked pixels
-                    stars.star_positions('WFI', r)
+                    stars.star_positions()
 
                     # Aperture photometry
                     stars.annulus_photometry(args.snr)
@@ -846,16 +860,19 @@ if __name__ == "__main__":
 
                     # Find stars in the image
                     stars.find_image_stars(threshold_nstd=5.)
-
+                    
+                    # Set the galaxy ellipse
+                    stars.set_ellipse(r)
+                    
                     # Instantiate Gaia stars
                     gs = GAIAStars(stars.obj, stars.instr)
-                    gs.gaia_query(args.g_corr)
+                    gs.gaia_query(obj_coord=stars.myellipse.obj_coord)
 
                     # Match stars found in the stacked image (common projection) with Gaia stars in the image field
                     stars.match_with_gaia(gs)
 
                     # Create tuples of star positions and filter those too close to each other or to masked pixels
-                    stars.star_positions('CCD', r)
+                    stars.star_positions()
 
                     # Aperture photometry
                     stars.annulus_photometry(args.snr)

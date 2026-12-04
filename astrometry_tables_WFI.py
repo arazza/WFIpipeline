@@ -31,6 +31,8 @@ from photutils.detection import IRAFStarFinder
 
 from galaxy_shape_v21 import GalaxyEllipse
 
+from gaia_query_utils import query
+
 
 class WFIImage (object) :
     
@@ -153,17 +155,18 @@ class GAIAStars (object) :
         self.obj = obj
         self.catname = my_catname
         
-    def gaia_query (self, phot_sel) :
+    def gaia_query (self, phot_sel, obj_coord=None) :
         
-        new_limit = 60  # sets the timeout to 60s
-        with conf.set_temp('remote_timeout', new_limit):
-            if self.obj == 'CenA':
-                obj_coord = SkyCoord.from_name('NGC5128')
-            else:
-                obj_coord = SkyCoord.from_name(self.obj)
-        
-        vizier = Vizier(columns=['*', 'E(BR/RP)'], catalog=self.catname, row_limit=-1, timeout=60)
-        result = vizier.query_region(obj_coord, radius=1*u.deg)
+        #new_limit = 60  # sets the timeout to 60s
+        #with conf.set_temp('remote_timeout', new_limit):
+        #    if self.obj == 'CenA':
+        #        obj_coord = SkyCoord.from_name('NGC5128')
+        #    else:
+        #        obj_coord = SkyCoord.from_name(self.obj)
+        #
+        #vizier = Vizier(columns=['*', 'E(BR/RP)'], catalog=self.catname, row_limit=-1, timeout=60)
+        #result = vizier.query_region(obj_coord, radius=1*u.deg)
+        result = query(self.catname, obj=self.obj, obj_coord=obj_coord, radius=1*u.deg)
 
         if (phot_sel) * (self.catname!='Gaia-DR1') :
 
@@ -233,7 +236,7 @@ if __name__ == "__main__":
             
             gs = GAIAStars(wfi_im.obj, args.gaia_dr)
             print('\nQuerying %s...\n'%gs.catname)
-            gs.gaia_query(args.phot_sel)
+            gs.gaia_query(args.phot_sel, wfi_im.myellipse.obj_coord)
             
             wfi_im.match_with_gaia(gs)
             

@@ -43,10 +43,13 @@ class ZPHalphaParams (ZPParams) :
 
     # Zero poin computation and plots
     def find_ha_zp (self, stars) :
-
+        
+        # function to homogenize the table columns
+        arr = lambda c: np.asarray(c, float)
+        
         # fluxes of stars in Halpha frame
-        ha_fluxes = stars.tbl['flux_apert']
-        ha_err_fluxes = stars.tbl['flux_apert_err']
+        ha_fluxes = arr(stars.tbl['flux_apert'])
+        ha_err_fluxes = arr(stars.tbl['flux_apert_err'])
 
         # Halpha--r offset computation
         '''
@@ -67,13 +70,13 @@ class ZPHalphaParams (ZPParams) :
 
         # broad-band fluxes and colors of stars matching those in the Halpha frame
         if stars.instr == 'WFI' :
-            gaia_bb = stars.tbl['gaia_R_mag']
-            gaia_bb_err = stars.tbl['gaia_R_mag_err']
+            gaia_bb = arr(stars.tbl['gaia_R_mag'])
+            gaia_bb_err = arr(stars.tbl['gaia_R_mag_err'])
         if stars.instr == 'CCD' :
-            gaia_bb = stars.tbl['gaia_r_mag']
-            gaia_bb_err = stars.tbl['gaia_r_mag_err']
-        gaia_color = stars.tbl['gaia_BP_RPmag']
-        gaia_color_err = stars.tbl['gaia_BP_RPmag_err']
+            gaia_bb = arr(stars.tbl['gaia_r_mag'])
+            gaia_bb_err = arr(stars.tbl['gaia_r_mag_err'])
+        gaia_color = arr(stars.tbl['gaia_BP_RPmag'])
+        gaia_color_err = arr(stars.tbl['gaia_BP_RPmag_err'])
 
         # VEGA-to-AB offset from Bessel & Murphy (2012)
         if stars.instr == 'WFI' :
@@ -284,16 +287,19 @@ if __name__ == "__main__":
 
                     # Find stars in the image
                     stars.find_image_stars(threshold_nstd=5.0)
-
+                    
+                    # Set the galaxy ellipse
+                    stars.set_ellipse(r)
+                    
                     # Instantiate Gaia stars
                     gs = GAIAStars(stars.obj, stars.instr)
-                    gs.gaia_query()
+                    gs.gaia_query(obj_coord=stars.myellipse.obj_coord)
 
                     # Match stars found in the stacked image (common projection) with Gaia stars in the image field
                     stars.match_with_gaia(gs)
 
                     # Create tuples of star positions and filter those too close to each other or to masked pixels
-                    stars.star_positions('WFI', r)
+                    stars.star_positions()
 
                     # Aperture photometry
                     stars.annulus_photometry(args.snr)
@@ -371,16 +377,19 @@ if __name__ == "__main__":
 
                     # Find stars in the image
                     stars.find_image_stars(threshold_nstd=5.)
-
+                    
+                    # Set the galaxy ellipse
+                    stars.set_ellipse(r)
+                    
                     # Instantiate Gaia stars
                     gs = GAIAStars(stars.obj, stars.instr)
-                    gs.gaia_query()
+                    gs.gaia_query(obj_coord=stars.myellipse.obj_coord)
 
                     # Match stars found in the stacked image (common projection) with Gaia stars in the image field
                     stars.match_with_gaia(gs)
 
                     # Create tuples of star positions and filter those too close to each other or to masked pixels
-                    stars.star_positions('CCD', r)
+                    stars.star_positions()
 
                     # Aperture photometry
                     stars.annulus_photometry(args.snr)
